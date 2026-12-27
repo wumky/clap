@@ -38,7 +38,6 @@
     font:inherit;
   }
 
-  /* 真正隐藏：固定视口右下角，无文字无边框极小极低透明度 */
   #hiddenThorn {
     position: fixed;
     right: 2px;
@@ -114,7 +113,7 @@ async function autoLine(text,ms,cls){ print(text,cls); await sleep(ms); }
 function rand(n){ return Math.floor(Math.random()*n); }
 function ri(lo,hi){ return rand(hi-lo+1)+lo; }
 
-// ---------- 荆棘隐藏按钮（fixed 右下角） ----------
+// ---------- 荆棘隐藏按钮 ----------
 function createThornBtn(){
   removeThorn();
   const t = document.createElement('button');
@@ -233,7 +232,7 @@ function goModes(){
   window._playerBullets = 0;
   print("拍拍游戏 · 选择版本：","hi");
   print("");
-  print("1.普通版   2.牌版   3.提高版   4.擂台版   5.晋级赛   6.五行版   7.双人联机");
+  print("1.普通版   2.牌版   3.提高版   4.擂台版   5.晋级赛   6.五行版");
   print("");
   print("规则速览：双方/多方回合出手，按克制与结算表扣血，先清零对方者胜。没有子弹需先装子弹。","hp");
   setButtons([
@@ -243,7 +242,6 @@ function goModes(){
     {text:"4.擂台版(8人)", cb:()=>startF4()},
     {text:"5.晋级赛(16人)", cb:()=>startF5()},
     {text:"6.五行版", cb:()=>startF6()},
-    {text:"7.双人联机", cls:"primary", cb:startOnline},
   ]);
 }
 
@@ -312,11 +310,12 @@ async function f1yck(){
 function startNormal(){
   clear(); removeThorn();
   print("普通版 · 选择玩法：","hi"); print("");
-  print("1.正常   2.疯狂"); print("");
+  print("1.正常   2.疯狂   3.双人联机"); print("");
   setButtons([
     {text:"1.正常", cls:"primary", cb:async()=>{ log("=== 新游戏开始 (普通-正常) ===");
         if(rand(100)===0) await f1yck(); else await f1(); endGame(); }},
     {text:"2.疯狂", cb:()=>startF1nrm()},
+    {text:"3.双人联机", cb:()=>startOnline()},
   ]);
 }
 
@@ -366,18 +365,17 @@ async function startF1nrm(){
   log("=== 游戏结束 ==="); endGame();
 }
 
-// =============== 牌版（修复对手子弹校验 + 玩家选项过滤） ===============
+// =============== 牌版 ===============
 const S8=["","装子弹","防御","反弹","顺子","连对","小王","大王"];
 const F2_COST={1:0,2:0,3:1,4:1,5:2,6:3,7:4};
 function foeF2(d){
   if(d<=0) return 1;
-  if(d===1) return ri(1,4);   // 装子弹/防御/反弹/顺子(耗1)
-  if(d===2) return ri(1,5);   // +连对(耗2)
-  if(d===3) return ri(1,6);   // +小王(耗3)
-  return ri(1,7);             // +大王(耗4)
+  if(d===1) return ri(1,4);
+  if(d===2) return ri(1,5);
+  if(d===3) return ri(1,6);
+  return ri(1,7);
 }
 function resolveF2(st,op,x){
-  // 统一按耗弹表扣子弹
   st.c=Math.max(0,st.c-(F2_COST[op]||0));
   st.d=Math.max(0,st.d-(F2_COST[x]||0));
   if(op===1){ if(x===1){st.c++;st.d++;} else if(x===2){st.c++;} else if(x===3){st.a--;st.c++;} else if(x===4){st.a--;st.c++;} else if(x===5){st.a-=2;st.c++;} else if(x===6){st.a=0;} else if(x===7){st.a=0;} }
@@ -419,7 +417,7 @@ async function startF2(){
   log("=== 游戏结束 ==="); endGame();
 }
 
-// =============== 五行版（按 C++ 原版 f6 结算表还原） ===============
+// =============== 五行版 ===============
 const S11=["","装子弹","防御","破","反弹","钢盾","金","木","水","火","土"];
 function foeF6(d){
   if(d<=0) return 1;
@@ -589,7 +587,7 @@ async function startF6(){
   endGame();
 }
 
-// =============== 提高版(4人)（修复AI目标漏玩家） ===============
+// =============== 提高版(4人)（修复目标显示） ===============
 async function startF3(){
   clear(); removeThorn();
   print("======== 提高版（4人）========","hi");
@@ -604,9 +602,11 @@ async function startF3(){
   while(cnt>1){
     await autoLine("拍拍...",500,"hp"); clear();
     let acn=[0,0,0,0], tgt=[0,0,0,0];
+    // AI 选择招式
     for(let k=1;k<4;k++){
       if(hp[k]>0){ const b=bul[k]; acn[k]= b<=0?1:(b===1?ri(1,5):(b===2?ri(1,6):ri(1,7))); }
     }
+    // 玩家选择招式
     if(hp[0]>0){
       let N= bul[0]===0?1:(bul[0]===1?5:(bul[0]===2?6:7));
       if(bul[0]===0){ await autoLine("装子弹","me",800); acn[0]=1; }
@@ -614,24 +614,26 @@ async function startF3(){
         acn[0]=await ask("你子弹"+bul[0]+"，选择出招：",Array.from({length:N},(_,i)=>({label:(i+1)+"."+S[i+1],val:i+1})));
       }
     }
+    // 需要目标的招式：普攻(2)/反弹(3)/自毙(5)/破甲弹(6) 才需要显示目标
     for(let i=0;i<4;i++){
       const act=acn[i];
-      if(act===2||act===3||act===5||act===6){
-        if(hp[i]>0){
-          if(i===0){
-            const valid=[]; for(let t=1;t<4;t++) if(hp[t]>0) valid.push(t);
+      const needTarget = (act===2||act===3||act===5||act===6);
+      if(needTarget && hp[i]>0){
+        if(i===0){
+          const valid=[]; for(let t=1;t<4;t++) if(hp[t]>0) valid.push(t);
+          if(valid.length>0){
             const pick=await ask("对谁使用「"+S[act]+"」？",valid.map(t=>({label:t+"号",val:t})));
             tgt[0]=pick;
-          }else{
-            // 修复：候选目标包含玩家(0)
-            const cand=[0,1,2,3].filter(t=>t!==i&&hp[t]>0);
-            if(cand.length===0){ tgt[i]=-1; acn[i]=1; }
-            else tgt[i]=cand[ri(0,cand.length-1)];
-          }
+          } else { tgt[0]=0; acn[0]=1; }
+        } else {
+          const cand=[0,1,2,3].filter(t=>t!==i&&hp[t]>0);
+          if(cand.length===0){ tgt[i]=0; acn[i]=1; }
+          else tgt[i]=cand[ri(0,cand.length-1)];
         }
       }
     }
     clear();
+    // 结算
     let def=[0,0,0,0];
     for(let i=0;i<4;i++) if(acn[i]===1&&hp[i]>0) bul[i]++;
     for(let i=0;i<4;i++) if(acn[i]===4&&hp[i]>0&&bul[i]>0){ bul[i]--; def[i]=1; }
@@ -651,8 +653,18 @@ async function startF3(){
     for(let i=0;i<4;i++) if(acn[i]===3&&hp[i]>0&&bul[i]>0) bul[i]--;
     for(let i=0;i<4;i++) if(acn[i]===7&&hp[i]>0&&bul[i]>=3){ bul[i]-=3;
       for(let j=0;j<4;j++){ if(i!==j&&hp[j]>0){ if(def[j])def[j]=0; else hp[j]--; } } }
-    let line="玩家:"+S[acn[0]]+(tgt[0]?"→"+NAME[tgt[0]]:"");
-    for(let k=1;k<4;k++) line+="  "+NAME[k]+":"+S[acn[k]]+(tgt[k]>0?"→"+NAME[tgt[k]]:"");
+
+    // 显示结果（只在需要时显示目标）
+    const fmt = i => {
+      const act = acn[i];
+      const needTarget = (act===2||act===3||act===5||act===6);
+      let s = NAME[i]+":"+S[act];
+      if(needTarget && tgt[i]>0) s += "→"+NAME[tgt[i]];
+      return s;
+    };
+    let line = fmt(0);
+    for(let k=1;k<4;k++) line += "  "+fmt(k);
+
     log(line); log("血量 你:"+hp[0]+" 1:"+hp[1]+" 2:"+hp[2]+" 3:"+hp[3]);
     print(line,"me");
     print("HP  你:"+hp[0]+"  1号:"+hp[1]+"  2号:"+hp[2]+"  3号:"+hp[3],"hp");
@@ -669,7 +681,7 @@ async function startF3(){
   log("=== 游戏结束 ==="); endGame();
 }
 
-// =============== 擂台版(8人)（修复跳转过快） ===============
+// =============== 擂台版(8人)（修复切换过快） ===============
 async function startF4(){
   clear(); removeThorn();
   print("======== 擂台版（8人）========","hi");
@@ -683,6 +695,7 @@ async function startF4(){
   log("=== 擂台版开始 === 初始擂主:"+SN[r]);
   while(true){
     await autoLine("擂主是："+SN[r]+"！","hi",1800); clear();
+    await sleep(400);
     await autoLine("现在挑战的是："+SN[i],"me",1500); clear();
     log("挑战者:"+SN[i]+" 挑战擂主:"+SN[r]);
     let chw=false, gtr=false;
@@ -703,12 +716,12 @@ async function startF4(){
       } else { chw=(ri(0,1)!==0); }
     }
     if(chw){
-      await autoLine(SN[i]+"赢了！\n"+SN[i]+"是擂主！","win",2200);
+      await autoLine(SN[i]+"赢了！\n"+SN[i]+"是擂主！","win",2400);
       if(!beaten[i].includes(r)) beaten[i].push(r);
       log(SN[i]+"战胜"+SN[r]+" 新擂主:"+SN[i]);
       r=i;
     } else {
-      await autoLine(SN[r]+"赢了！\n"+SN[r]+"是擂主！","hi",2200);
+      await autoLine(SN[r]+"赢了！\n"+SN[r]+"是擂主！","hi",2400);
       if(!beaten[r].includes(i)) beaten[r].push(i);
       log(SN[r]+"守擂成功");
     }
@@ -716,12 +729,12 @@ async function startF4(){
     if(stk>=7){ await autoLine(SN[r]+"是最终的胜利者！","win",2800); log("最终胜利者:"+SN[r]); log("=== 游戏结束 ==="); break; }
     if(beaten[r].length>=7 && godOwner===0){ godOwner=r; await autoLine(SN[r]+"获得了弑神称号！","hi",2000); log(SN[r]+"获得弑神称号"); }
     do{ i=(i===8)?1:i+1; }while(i===r);
-    await sleep(1500); clear();
+    await sleep(2000); clear();
   }
   endGame();
 }
 
-// =============== 晋级赛(16人)（修复跳转过快） ===============
+// =============== 晋级赛(16人)（修复切换过快） ===============
 async function startF5(){
   clear(); removeThorn();
   print("======== 晋级赛（16人）========","hi");
@@ -731,32 +744,37 @@ async function startF5(){
   function drawPair(list){ const cp=list.slice(); const pairs=[]; for(let k=0;k<cp.length/2;k++){
     const t1=ri(0,cp.length-1); const p1=cp.splice(t1,1)[0]; const t2=ri(0,cp.length-1); const p2=cp.splice(t2,1)[0]; pairs.push([p1,p2]); } return pairs; }
   async function matchYou(opp){ let n; do{ n=await f1(); }while(n===1); return n===2?"你":opp; }
+
   let pairs=drawPair(all);
   clear(); print("第 1 轮（1/16）对阵：","hi"); pairs.forEach(p=>print(p[0]+" - "+p[1],"hp"));
-  await sleep(1200);
+  await sleep(1800);
   let pk=pairs.find(p=>p.includes("你"))[0]==="你"?pairs.find(p=>p.includes("你"))[1]:pairs.find(p=>p.includes("你"))[0];
-  await autoLine("你 与 "+pk+" 对战。","me",1500);
+  await autoLine("你 与 "+pk+" 对战。","me",1800);
   const winner1=await matchYou(pk);
-  await autoLine(winner1==="你"?"你进入了第二轮（1/8）！":"你 被 "+pk+" 淘汰！","win",2200); clear();
+  await autoLine(winner1==="你"?"你进入了第二轮（1/8）！":"你 被 "+pk+" 淘汰！","win",2400); clear();
+  await sleep(600);
   let s8=[winner1];
   pairs.forEach(p=>{ if(p.includes("你"))return; s8.push(p[ri(0,1)]); });
-  await autoLine("晋级名单："+s8.join(" "),"hi",2200); clear();
-  await sleep(800);
+  await autoLine("晋级名单："+s8.join(" "),"hi",2400); clear();
+  await sleep(1000);
+
   let pairs2=drawPair(s8);
   print("第 2 轮（1/8）对阵：","hi"); pairs2.forEach(p=>print(p[0]+" - "+p[1],"hp"));
-  await sleep(1200);
-  let s4=[]; for(const p of pairs2){ if(p.includes("你")){ const o=p[0]==="你"?p[1]:p[0]; await autoLine("你 与 "+o+" 对战！","me",1500); clear(); s4.push(await matchYou(o)); } else s4.push(p[ri(0,1)]); }
-  await autoLine("晋级名单："+s4.join(" "),"hi",2200); clear();
-  await sleep(800);
+  await sleep(1800);
+  let s4=[]; for(const p of pairs2){ if(p.includes("你")){ const o=p[0]==="你"?p[1]:p[0]; await autoLine("你 与 "+o+" 对战！","me",1800); clear(); await sleep(400); s4.push(await matchYou(o)); } else s4.push(p[ri(0,1)]); }
+  await autoLine("晋级名单："+s4.join(" "),"hi",2400); clear();
+  await sleep(1000);
+
   print("第 3 轮（1/4）对阵：","hi"); print(s4[0]+" - "+s4[1],"hp"); print(s4[2]+" - "+s4[3],"hp");
-  await sleep(1200);
+  await sleep(1800);
   let s2=[]; const gp=[[s4[0],s4[1]],[s4[2],s4[3]]];
-  for(const p of gp){ if(p.includes("你")){ const o=p[0]==="你"?p[1]:p[0]; await autoLine("你 与 "+o+" 对战！","me",1500); clear(); s2.push(await matchYou(o)); } else s2.push(p[ri(0,1)]); }
-  await autoLine("晋级名单："+s2.join(" "),"hi",2200); clear();
-  await sleep(800);
+  for(const p of gp){ if(p.includes("你")){ const o=p[0]==="你"?p[1]:p[0]; await autoLine("你 与 "+o+" 对战！","me",1800); clear(); await sleep(400); s2.push(await matchYou(o)); } else s2.push(p[ri(0,1)]); }
+  await autoLine("晋级名单："+s2.join(" "),"hi",2400); clear();
+  await sleep(1000);
+
   print("第 4 轮（决赛）对阵：","hi"); print(s2[0]+" - "+s2[1],"hp");
-  await sleep(1200);
-  let champ; if(s2.includes("你")){ const o=s2[0]==="你"?s2[1]:s2[0]; await autoLine("你 与 "+o+" 进行决赛！","me",1500); clear(); champ=await matchYou(o); } else champ=s2[ri(0,1)];
+  await sleep(1800);
+  let champ; if(s2.includes("你")){ const o=s2[0]==="你"?s2[1]:s2[0]; await autoLine("你 与 "+o+" 进行决赛！","me",1800); clear(); await sleep(400); champ=await matchYou(o); } else champ=s2[ri(0,1)];
   await autoLine("冠军是："+champ+"！","win",2800); log("冠军:"+champ);
   log("=== 游戏结束 ==="); endGame();
 }
@@ -768,13 +786,12 @@ function endGame(){
   setButtons([{text:"返回主菜单",cls:"primary",cb:goMenu},{text:"再来一局",cb:goModes}]);
 }
 
-// ---------- 双人联机（WebSocket 房间服务器） ----------
-const ONLINE_WS_URL = "wss://你的服务器地址/ws";
+// ---------- 双人联机（WebSocket 服务器，无房间号） ----------
 const ONLINE_MOVES = ["", "装子弹", "普攻", "反弹", "防御", "自毙"];
+const ONLINE_FIXED_ROOM = "lobby"; // 固定房间，内部使用，不展示
 let onlineSocket = null;
 let onlinePlayerId = null;
 let onlinePlayerNo = 0;
-let onlineRoom = "";
 let onlineRound = 1;
 let onlineWaiting = false;
 let onlineState = null;
@@ -792,49 +809,78 @@ function startOnline(){
   leaveOnline();
   clear();
   print("======== 双人联机（普通版）========","hi");
-  print("两位玩家输入相同房间号；双方同时出招，服务器收到两人的选择后结算。","hp");
+  print("创建服务器：自动使用当前地址建立对战。加入服务器：只需输入对方 IP。","hp");
 
-  const row=document.createElement("div");
-  row.className="online-form";
-  const input=document.createElement("input");
-  input.id="onlineRoomInput";
-  input.maxLength=24;
-  input.placeholder="输入房间号";
-  input.setAttribute("aria-label","房间号");
-  row.appendChild(input);
-  screenEl.appendChild(row);
-
-  setOnlineLobbyButtons();
-}
-
-function setOnlineLobbyButtons(){
   setButtons([
-    {text:"加入房间",cls:"primary",cb:joinOnlineRoom},
+    {text:"1.创建服务器",cls:"primary",cb:()=>createOnlineServer()},
+    {text:"2.加入服务器",cb:()=>showJoinServer()},
     {text:"返回主菜单",cb:goMenu}
   ]);
 }
 
-function joinOnlineRoom(){
-  const input=document.getElementById("onlineRoomInput");
-  const room=input ? input.value.trim() : "";
-  if(!room){
-    onlinePrint("请先输入房间号。","lose");
-    setOnlineLobbyButtons();
+// 获取当前页面地址对应的 WebSocket URL
+function getCurrentWsUrl(){
+  const proto = location.protocol === 'https:' ? 'wss://' : 'ws://';
+  const host = location.host || 'localhost';
+  return proto + host + '/ws';
+}
+
+function createOnlineServer(){
+  clear();
+  print("======== 创建服务器 ========","hi");
+  const host = location.host || 'localhost';
+  print("已在本机 IP「"+host+"」上创建服务器，等待对手加入……","hp");
+  print("请让对手在“加入服务器”中输入此 IP。","hp");
+  const url = getCurrentWsUrl();
+  connectToServer(url);
+}
+
+function showJoinServer(){
+  clear();
+  print("======== 加入服务器 ========","hi");
+  print("输入对方的 IP 地址（格式如 192.168.1.5:8080）：","hp");
+
+  const row=document.createElement("div");
+  row.className="online-form";
+  const ipInput=document.createElement("input");
+  ipInput.id="onlineIpInput";
+  ipInput.maxLength=64;
+  ipInput.placeholder="对方IP（例：192.168.1.5:8080）";
+  ipInput.setAttribute("aria-label","对方IP");
+  row.appendChild(ipInput);
+  screenEl.appendChild(row);
+
+  setButtons([
+    {text:"加入",cls:"primary",cb:()=>joinOnlineServer(ipInput)},
+    {text:"返回",cb:()=>startOnline()}
+  ]);
+}
+
+function joinOnlineServer(ipInput){
+  let ip = ipInput ? ipInput.value.trim() : "";
+  if(!ip){
+    onlinePrint("请先输入对方的 IP 地址。","lose");
     return;
   }
-  if(!/^[\w-]{1,24}$/.test(room)){
-    onlinePrint("房间号仅支持 1–24 位英文字母、数字、下划线或连字符。","lose");
-    setOnlineLobbyButtons();
-    return;
+  // 允许只输入 IP，自动补默认端口
+  if(!/:\d+$/.test(ip) && !/^wss?:\/\//.test(ip)){
+    ip = ip + (location.protocol === 'https:' ? ':443' : ':80');
   }
+  let url;
+  if(/^wss?:\/\//.test(ip)){
+    url = ip.replace(/\/+$/,'') + '/ws';
+  } else {
+    url = "ws://" + ip + "/ws";
+  }
+  connectToServer(url);
+}
+
+function connectToServer(url){
   if(typeof WebSocket==="undefined"){
     onlinePrint("当前浏览器不支持 WebSocket。","lose");
-    setOnlineLobbyButtons();
     return;
   }
-
   leaveOnline();
-  onlineRoom=room;
   onlineRound=1;
   onlineWaiting=false;
   onlineStarted=false;
@@ -844,17 +890,16 @@ function joinOnlineRoom(){
 
   let ws;
   try{
-    ws=new WebSocket(ONLINE_WS_URL);
+    ws=new WebSocket(url);
   }catch(err){
     onlinePrint("无法创建 WebSocket 连接："+err.message,"lose");
-    setOnlineLobbyButtons();
     return;
   }
   onlineSocket=ws;
   ws.onopen=()=>{
     if(onlineSocket!==ws) return;
-    ws.send(JSON.stringify({type:"join",room}));
-    onlinePrint("正在加入房间「"+room+"」……","hp");
+    ws.send(JSON.stringify({type:"join",room:ONLINE_FIXED_ROOM}));
+    onlinePrint("正在连接服务器……","hp");
   };
   ws.onmessage=event=>{
     if(onlineSocket!==ws) return;
@@ -901,14 +946,14 @@ function handleOnlineMessage(msg){
     }
     onlinePlayerId=msg.playerId;
     onlinePlayerNo=msg.playerNo;
-    onlinePrint("已加入房间「"+onlineRoom+"」，你是玩家 "+onlinePlayerNo+"。","win");
+    onlinePrint("已连接服务器，你是玩家 "+onlinePlayerNo+"。","win");
     if(msg.players>=2) beginOnlineMatch();
     else onlinePrint("等待另一位玩家加入……","hp");
     return;
   }
 
   if(msg.type==="peer_joined"){
-    onlinePrint("对手已加入房间。","win");
+    onlinePrint("对手已加入。","win");
     beginOnlineMatch();
     return;
   }
@@ -948,7 +993,7 @@ function handleOnlineMessage(msg){
         (onlinePlayerNo===1 ? (onlineState.a===0?"你输了！":"你赢了！") :
           (onlineState.b===0?"你输了！":"你赢了！"));
       onlinePrint(result,onlineState.a===0 && onlineState.b===0?"hi":(result==="你赢了！"?"win":"lose"));
-      log("=== 双人联机结束 === 房间:"+onlineRoom+" 结果:"+result+
+      log("=== 双人联机结束 === 结果:"+result+
         " 玩家血量:"+onlineState.a+" 对手血量:"+onlineState.b);
       setButtons([
         {text:"返回主菜单",cls:"primary",cb:goMenu},
@@ -966,7 +1011,7 @@ function handleOnlineMessage(msg){
   if(msg.type==="peer_left"){
     onlineWaiting=false;
     onlineStarted=false;
-    onlinePrint("对手已离开房间。","lose");
+    onlinePrint("对手已离开。","lose");
     setButtons([{text:"返回主菜单",cb:goMenu}]);
     return;
   }
