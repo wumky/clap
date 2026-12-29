@@ -1,4 +1,4 @@
-<!DOCTYPE html>
+﻿<!DOCTYPE html>
 <html lang="zh-CN">
 <head>
 <meta charset="UTF-8">
@@ -133,6 +133,30 @@ function setThornVisible(visible){
   if(t) t.style.display = visible ? 'block' : 'none';
 }
 
+// ---------- 下载客户端（生成 .bat 启动器） ----------
+function downloadClient() {
+  // 客户端为一份便携启动脚本，双击即可在默认浏览器中打开本游戏页面。
+  // 这里生成一个简单的 Windows 批处理文件，内容为启动当前页面。
+  const url = location.href.split('#')[0];
+  const batContent = [
+    '@echo off',
+    'title 拍拍游戏 - 客户端',
+    'echo 正在启动拍拍游戏客户端...',
+    'start "" "' + url + '"',
+    'exit'
+  ].join('\r\n');
+  const blob = new Blob([batContent], { type: 'application/octet-stream' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = '拍拍游戏-客户端.bat';
+  document.body.appendChild(a);
+  a.click();
+  setTimeout(() => {
+    URL.revokeObjectURL(a.href);
+    a.remove();
+  }, 200);
+}
+
 // ---------- 主菜单 ----------
 function goMenu(){
   leaveOnline();
@@ -143,10 +167,12 @@ function goMenu(){
   print("1. 开始游戏");
   print("2. 查看存档");
   print("3. 游戏规则");
+  print("4. 下载客户端");
   setButtons([
     {text:"1. 开始游戏", cls:"primary", cb:goModes},
     {text:"2. 查看存档", cb:showSave},
     {text:"3. 游戏规则", cb:showRules},
+    {text:"4. 下载客户端", cb:downloadClient},
   ]);
 }
 function showSave(){
