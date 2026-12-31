@@ -133,28 +133,10 @@ function setThornVisible(visible){
   if(t) t.style.display = visible ? 'block' : 'none';
 }
 
-// ---------- 下载客户端（生成 .bat 启动器） ----------
-function downloadClient() {
-  // 客户端为一份便携启动脚本，双击即可在默认浏览器中打开本游戏页面。
-  // 这里生成一个简单的 Windows 批处理文件，内容为启动当前页面。
-  const url = location.href.split('#')[0];
-  const batContent = [
-    '@echo off',
-    'title 拍拍游戏 - 客户端',
-    'echo 正在启动拍拍游戏客户端...',
-    'start "" "' + url + '"',
-    'exit'
-  ].join('\r\n');
-  const blob = new Blob([batContent], { type: 'application/octet-stream' });
-  const a = document.createElement('a');
-  a.href = URL.createObjectURL(blob);
-  a.download = '拍拍游戏-客户端.bat';
-  document.body.appendChild(a);
-  a.click();
-  setTimeout(() => {
-    URL.revokeObjectURL(a.href);
-    a.remove();
-  }, 200);
+// ---------- 下载客户端（跳转 GitHub Release） ----------
+const CLIENT_DOWNLOAD_URL = "https://github.com/wumky/clap/releases/download/clap2.6.5/clap.zip";
+function downloadClient(){
+  window.open(CLIENT_DOWNLOAD_URL, "_blank", "noopener,noreferrer");
 }
 
 // ---------- 主菜单 ----------
@@ -871,7 +853,7 @@ function showJoinServer(){
   const ipInput=document.createElement("input");
   ipInput.id="onlineIpInput";
   ipInput.maxLength=64;
-  ipInput.placeholder="对方IP（例：192.168.1.5:8080）";
+  ipInput.placeholder="对方IP";
   ipInput.setAttribute("aria-label","对方IP");
   row.appendChild(ipInput);
   screenEl.appendChild(row);
